@@ -117,6 +117,7 @@ export async function handleDiscord(): Promise<{ message: string; status: string
         if (!replyResponse.ok) { return { message: successString + " Failed to reply to the latest chosen discord message.", status: "error" , number: 500 }; }
         await redis.set(`latest-bot-post-discord-message-v${dbVersion}`, latestPost.id);
         await redis.set(`latest-bot-discord-message-v${dbVersion}`, (await replyResponse.json()).id);
+        await latestPost.highlight();
         console.log(`${getDateTime()}: Posted link to image of the day to discord.`);
       }
     }
@@ -152,6 +153,12 @@ export async function handleDiscord(): Promise<{ message: string; status: string
 
     let nextNumber = await redis.get(`current-count-v${dbVersion}`) ?? '0';
     nextNumber = (parseInt(nextNumber) + 1).toString();
+
+    const latestBotPostId = await redis.get(`latest-bot-post-v${dbVersion}`);
+    if (latestBotPostId) {
+      const latestBotPost = await reddit.getPostById(latestBotPostId as T3);
+      await latestBotPost.unhighlight();
+    }
 
     const post = await reddit.submitPost( {subredditName: context.subredditName, title: nextNumber, url: topAttachment.url,} );
     const comment = await reddit.submitComment({id: post.id, text: "This image was chosen by the people in our discord server. Want to have a vote on this? Join us [here](https://discord.gg/tefj2Xu9FP)!", runAs: 'APP'});
